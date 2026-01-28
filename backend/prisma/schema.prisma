@@ -1,0 +1,257 @@
+// Prisma Schema for Ratel Movement Ibadan
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            Int       @id @default(autoincrement())
+  uuid          String    @unique @default(uuid())
+  email         String    @unique
+  phone         String    @unique
+  passwordHash  String    @map("password_hash")
+  firstName     String    @map("first_name")
+  lastName      String    @map("last_name")
+  role          UserRole  @default(VOLUNTEER)
+  zoneId        Int?      @map("zone_id")
+  emailVerified Boolean   @default(false) @map("email_verified")
+  phoneVerified Boolean   @default(false) @map("phone_verified")
+  isActive      Boolean   @default(true) @map("is_active")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  lastLogin     DateTime? @map("last_login")
+
+  // Relations
+  zone                Zone?                @relation(fields: [zoneId], references: [id])
+  profile             UserProfile?
+  eventRegistrations  EventRegistration[]
+  createdEvents       Event[]              @relation("EventCreator")
+  galleryUploads      Gallery[]
+  communityRequests   CommunityRequest[]
+  attendances         Attendance[]
+  coordinatedZone     Zone?                @relation("ZoneCoordinator")
+
+  @@map("users")
+}
+
+model UserProfile {
+  id                Int      @id @default(autoincrement())
+  userId            Int      @unique @map("user_id")
+  profilePicture    String?  @map("profile_picture")
+  bio               String?
+  totalEvents       Int      @default(0) @map("total_events")
+  totalHours        Float    @default(0) @map("total_hours")
+  level             Int      @default(1)
+  badges            String[] @default([])
+  notificationEmail Boolean  @default(true) @map("notification_email")
+  notificationSms   Boolean  @default(true) @map("notification_sms")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model Zone {
+  id             Int      @id @default(autoincrement())
+  name           String   @unique
+  description    String?
+  coordinatorId  Int?     @unique @map("coordinator_id")
+  latitude       Float?
+  longitude      Float?
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  // Relations
+  coordinator       User?              @relation("ZoneCoordinator", fields: [coordinatorId], references: [id])
+  users             User[]
+  events            Event[]
+  communityRequests CommunityRequest[]
+
+  @@map("zones")
+}
+
+model Event {
+  id              Int       @id @default(autoincrement())
+  uuid            String    @unique @default(uuid())
+  title           String
+  description     String?
+  category        String
+  zoneId          Int?      @map("zone_id")
+  isCitywide      Boolean   @default(false) @map("is_citywide")
+  eventDate       DateTime  @map("event_date")
+  startTime       String    @map("start_time")
+  endTime         String    @map("end_time")
+  meetingPoint    String    @map("meeting_point")
+  locationLat     Float?    @map("location_lat")
+  locationLng     Float?    @map("location_lng")
+  bannerImage     String?   @map("banner_image")
+  maxParticipants Int?      @map("max_participants")
+  status          EventStatus @default(UPCOMING)
+  createdBy       Int       @map("created_by")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  zone          Zone?               @relation(fields: [zoneId], references: [id])
+  creator       User                @relation("EventCreator", fields: [createdBy], references: [id])
+  registrations EventRegistration[]
+  gallery       Gallery[]
+  report        EventReport?
+  attendances   Attendance[]
+
+  @@map("events")
+}
+
+model EventRegistration {
+  id               Int      @id @default(autoincrement())
+  eventId          Int      @map("event_id")
+  userId           Int      @map("user_id")
+  registrationDate DateTime @default(now()) @map("registration_date")
+  status           RegistrationStatus @default(REGISTERED)
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  // Relations
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+  @@map("event_registrations")
+}
+
+model Attendance {
+  id         Int      @id @default(autoincrement())
+  eventId    Int      @map("event_id")
+  userId     Int      @map("user_id")
+  checkedIn  Boolean  @default(false) @map("checked_in")
+  checkInTime DateTime? @map("check_in_time")
+  hoursContributed Float? @map("hours_contributed")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  // Relations
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+  @@map("attendances")
+}
+
+model EventReport {
+  id                Int      @id @default(autoincrement())
+  eventId           Int      @unique @map("event_id")
+  totalAttended     Int      @map("total_attended")
+  trashCollected    Float?   @map("trash_collected")
+  areasCovered      String?  @map("areas_covered")
+  drainagesCleared  Int?     @map("drainages_cleared")
+  summary           String?
+  impactDescription String?  @map("impact_description")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  // Relations
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@map("event_reports")
+}
+
+model CommunityRequest {
+  id              Int       @id @default(autoincrement())
+  uuid            String    @unique @default(uuid())
+  requesterName   String    @map("requester_name")
+  requesterPhone  String    @map("requester_phone")
+  requesterEmail  String?   @map("requester_email")
+  zoneId          Int?      @map("zone_id")
+  location        String
+  locationLat     Float?    @map("location_lat")
+  locationLng     Float?    @map("location_lng")
+  issueType       String    @map("issue_type")
+  description     String
+  photos          String[]  @default([])
+  urgency         Urgency   @default(MEDIUM)
+  status          RequestStatus @default(SUBMITTED)
+  assignedTo      Int?      @map("assigned_to")
+  reviewedAt      DateTime? @map("reviewed_at")
+  completedAt     DateTime? @map("completed_at")
+  afterPhotos     String[]  @default([]) @map("after_photos")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  zone       Zone? @relation(fields: [zoneId], references: [id])
+  assignedUser User? @relation(fields: [assignedTo], references: [id])
+
+  @@map("community_requests")
+}
+
+model Gallery {
+  id         Int      @id @default(autoincrement())
+  eventId    Int?     @map("event_id")
+  uploadedBy Int      @map("uploaded_by")
+  fileUrl    String   @map("file_url")
+  caption    String?
+  isFeatured Boolean  @default(false) @map("is_featured")
+  isApproved Boolean  @default(false) @map("is_approved")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  // Relations
+  event Event? @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User   @relation(fields: [uploadedBy], references: [id], onDelete: Cascade)
+
+  @@map("gallery")
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  type      String
+  title     String
+  message   String
+  isRead    Boolean  @default(false) @map("is_read")
+  link      String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("notifications")
+}
+
+// Enums
+enum UserRole {
+  VOLUNTEER
+  ZONE_COORDINATOR
+  STATE_COORDINATOR
+  ADMIN
+}
+
+enum EventStatus {
+  UPCOMING
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum RegistrationStatus {
+  REGISTERED
+  CANCELLED
+  WAITLISTED
+}
+
+enum RequestStatus {
+  SUBMITTED
+  REVIEWED
+  APPROVED
+  REJECTED
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  VERIFIED
+}
+
+enum Urgency {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
